@@ -6,16 +6,16 @@ on:
   pull_request:
     branches: [ "main" ]
 
+permissions:
+  contents: read
+
 jobs:
   build-and-verify:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Make scripts executable
-        run: chmod +x scripts/provision.sh scripts/teardown.sh
+        uses: actions/checkout@v7
 
       - name: Provision and verify stack from scratch
         run: ./scripts/provision.sh

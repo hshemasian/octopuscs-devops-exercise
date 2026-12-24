@@ -5,4 +5,9 @@ db.fruits.insertMany([
   { _id: 3, name: "oranges", qty: 6, rating: 2 },
   { _id: 4, name: "avocados", qty: 3, rating: 5 }
 ]);
-print("Seed completed: inserted 4 documents into fruits_db.fruits");
+db.createUser({
+  user: process.env.MONGO_APP_USER,
+  pwd: process.env.MONGO_APP_PASSWORD,
+  roles: [{ role: "read", db: "fruits_db" }]
+});
+print("Seed completed: inserted 4 documents into fruits_db.fruits and created the read-only app user");

@@ -1,69 +1,57 @@
+x-app: &app
+  build: ./app
+  image: octopuscs-apples-app:latest
+  restart: unless-stopped
+  environment:
+    PORT: "3000"
+    MONGO_URI: mongodb://${MONGO_APP_USER:?run scripts/provision.sh}:${MONGO_APP_PASSWORD:?run scripts/provision.sh}@mongo:27017/fruits_db?authSource=fruits_db
+    DB_NAME: fruits_db
+  networks:
+    - frontend-net
+    - backend-net
+  depends_on:
+    mongo:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ready > /dev/null || exit 1"]
+    interval: 5s
+    timeout: 3s
+    retries: 3
+    start_period: 5s
+
 services:
   mongo:
-    image: mongo:7
-    container_name: mongo
+    image: mongo:7.0.50
     restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?run scripts/provision.sh}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?run scripts/provision.sh}
+      MONGO_APP_USER: ${MONGO_APP_USER:?run scripts/provision.sh}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?run scripts/provision.sh}
     volumes:
       - mongo-data:/data/db
       - ./db/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
     networks:
       - backend-net
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      # "--host mongo", not localhost: while seeding, the image runs a temporary
+      # mongod on localhost only, which would report healthy too early.
+      test: ["CMD", "mongosh", "--host", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
 
   app1:
-    build: ./app
-    image: octopuscs-apples-app:latest
-    container_name: app1
+    <<: *app
     hostname: app1
-    restart: unless-stopped
-    environment:
-      - PORT=3000
-      - MONGO_URI=mongodb://mongo:27017
-      - DB_NAME=fruits_db
-    networks:
-      - frontend-net
-      - backend-net
-    depends_on:
-      mongo:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
 
   app2:
-    build: ./app
-    image: octopuscs-apples-app:latest
-    container_name: app2
+    <<: *app
     hostname: app2
-    restart: unless-stopped
-    environment:
-      - PORT=3000
-      - MONGO_URI=mongodb://mongo:27017
-      - DB_NAME=fruits_db
-    networks:
-      - frontend-net
-      - backend-net
-    depends_on:
-      mongo:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-      start_period: 5s
 
   nginx:
-    image: nginx:alpine
-    container_name: nginx
+    image: nginx:1.30.9-alpine
     restart: unless-stopped
     ports:
       - "8080:80"
