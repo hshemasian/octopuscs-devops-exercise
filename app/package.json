@@ -1,0 +1,13 @@
+{
+  "name": "octopuscs-apples-app",
+  "version": "1.0.0",
+  "description": "Simple Hello World app displaying apples count from MongoDB",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "mongodb": "^6.10.0"
+  }
+}
