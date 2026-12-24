@@ -7,17 +7,31 @@ const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI || "mongodb://mongo:27017";
 const DB_NAME = process.env.DB_NAME || "fruits_db";
 
-const client = new MongoClient(MONGO_URI);
+const client = new MongoClient(MONGO_URI, { serverSelectionTimeoutMS: 2000 });
 
 app.get("/health", (req, res) => {
   res.status(200).send("OK");
+});
+
+app.get("/ready", async (req, res) => {
+  try {
+    await client.db(DB_NAME).command({ ping: 1 });
+    res.status(200).send("READY");
+  } catch (err) {
+    console.error("Readiness check failed:", err.message);
+    res.status(503).send("Database unavailable");
+  }
 });
 
 app.get("/", async (req, res) => {
   try {
     const db = client.db(DB_NAME);
     const applesDoc = await db.collection("fruits").findOne({ name: "apples" });
-    const applesQty = applesDoc ? applesDoc.qty : 0;
+    if (!applesDoc) {
+      console.error(`No "apples" document in ${DB_NAME}.fruits`);
+      return res.status(500).send("Apples record not found in database");
+    }
+    const applesQty = applesDoc.qty;
     const hostname = os.hostname();
 
     res.send(`
@@ -45,17 +59,26 @@ app.get("/", async (req, res) => {
     `);
   } catch (err) {
     console.error("Database error:", err);
-    res.status(500).send("Error connecting to database");
+    res.status(503).send("Error connecting to database");
   }
 });
 
 async function start() {
   try {
     await client.connect();
-    console.log("Connected to MongoDB at", MONGO_URI);
-    app.listen(PORT, () => {
+    console.log("Connected to MongoDB, database", DB_NAME);
+    const server = app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });
+
+    const shutdown = () => {
+      server.close(async () => {
+        await client.close();
+        process.exit(0);
+      });
+    };
+    process.on("SIGTERM", shutdown);
+    process.on("SIGINT", shutdown);
   } catch (err) {
     console.error("Failed to start server:", err);
     process.exit(1);
