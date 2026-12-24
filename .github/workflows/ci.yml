@@ -1,0 +1,29 @@
+name: CI - Provision and Verify
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Make scripts executable
+        run: chmod +x scripts/provision.sh scripts/teardown.sh
+
+      - name: Provision and verify stack from scratch
+        run: ./scripts/provision.sh
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Clean up environment
+        if: always()
+        run: ./scripts/teardown.sh
